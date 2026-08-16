@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmic Memory Match</title>
+    <style>
+      :root {
+        --bg-dark: #041b16;
+        --bg-mid: #0b2f2a;
+        --panel: rgba(6, 26, 23, 0.8);
+        --panel-border: rgba(128, 255, 214, 0.45);
+        --card-front: #0e453e;
+        --card-back: #112c2a;
+        --card-shadow: rgba(0, 0, 0, 0.35);
+        --text: #eafaf6;
+        --accent: #7df9c0;
+        --accent-2: #a7f3ff;
+        --warning: #ffd66b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: Arial, Helvetica, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 20% 20%, rgba(118, 255, 188, 0.12), transparent 18%),
+          radial-gradient(circle at 80% 25%, rgba(121, 196, 255, 0.14), transparent 16%),
+          radial-gradient(circle at 50% 80%, rgba(255, 214, 107, 0.08), transparent 14%),
+          linear-gradient(180deg, var(--bg-dark) 0%, var(--bg-mid) 100%);
+        overflow: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          radial-gradient(2px 2px at 10% 20%, rgba(255,255,255,0.8), transparent),
+          radial-gradient(2px 2px at 30% 40%, rgba(255,255,255,0.7), transparent),
+          radial-gradient(1.5px 1.5px at 70% 15%, rgba(255,255,255,0.75), transparent),
+          radial-gradient(2px 2px at 80% 70%, rgba(255,255,255,0.8), transparent),
+          radial-gradient(1.5px 1.5px at 50% 50%, rgba(255,255,255,0.7), transparent),
+          radial-gradient(2px 2px at 90% 30%, rgba(255,255,255,0.7), transparent),
+          radial-gradient(2px 2px at 15% 75%, rgba(255,255,255,0.7), transparent);
+        pointer-events: none;
+      }
+
+      .game-shell {
+        position: relative;
+        width: min(92vw, 720px);
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 24px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), inset 0 0 20px rgba(125, 249, 192, 0.08);
+        padding: 24px 20px 20px;
+        backdrop-filter: blur(6px);
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        text-shadow: 0 0 14px rgba(125, 249, 192, 0.7);
+      }
+
+      .stats {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .stat-box {
+        background: rgba(12, 44, 39, 0.9);
+        border: 1px solid rgba(125, 249, 192, 0.28);
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-width: 100px;
+        text-align: center;
+      }
+
+      .stat-label {
+        display: block;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(234,250,246,0.8);
+      }
+
+      .stat-value {
+        display: block;
+        margin-top: 4px;
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--accent-2);
+      }
+
+      .controls {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 18px;
+      }
+
+      button {
+        border: none;
+        border-radius: 999px;
+        background: linear-gradient(135deg, var(--accent), #4ad6a8);
+        color: #032d2a;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 12px 20px;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 8px 20px rgba(84, 216, 180, 0.35);
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      button:active {
+        transform: translateY(1px);
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(70px, 1fr));
+        gap: 14px;
+      }
+
+      .card {
+        position: relative;
+        aspect-ratio: 1 / 1;
+        perspective: 1000px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .card-inner {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        transition: transform 0.55s ease;
+      }
+
+      .card.is-flipped .card-inner,
+      .card.is-matched .card-inner {
+        transform: rotateY(180deg);
+      }
+
+      .card-face {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 18px;
+        backface-visibility: hidden;
+        border: 1px solid rgba(149, 255, 214, 0.18);
+        box-shadow: 0 10px 24px var(--card-shadow);
+      }
+
+      .card-back {
+        background: linear-gradient(135deg, #102923, #1d403b);
+        font-size: clamp(2rem, 4vw, 2.7rem);
+        color: var(--accent);
+        border-color: rgba(125, 249, 192, 0.35);
+      }
+
+      .card-back::before {
+        content: "✦";
+        text-shadow: 0 0 18px rgba(125, 249, 192, 0.6);
+      }
+
+      .card-front {
+        background: linear-gradient(135deg, var(--card-front), #174a47);
+        transform: rotateY(180deg);
+        font-size: clamp(2rem, 4vw, 2.7rem);
+      }
+
+      .card.is-matched .card-front {
+        background: linear-gradient(135deg, #1f6d62, #2e9987);
+        box-shadow: 0 0 18px rgba(125, 249, 192, 0.5);
+      }
+
+      .toast {
+        margin-top: 18px;
+        min-height: 24px;
+        text-align: center;
+        font-size: 0.95rem;
+        color: var(--warning);
+        letter-spacing: 0.04em;
+      }
+
+      @media (max-width: 560px) {
+        .game-shell {
+          padding: 18px 14px 16px;
+        }
+
+        .header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .stats {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .stat-box {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .board {
+          gap: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="game-shell">
+      <div class="header">
+        <h1>Memory Match</h1>
+
+        <div class="stats">
+          <div class="stat-box">
+            <span class="stat-label">Moves</span>
+            <span class="stat-value" id="moves">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Matches</span>
+            <span class="stat-value" id="matches">0 / 8</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="restartBtn" type="button">Restart</button>
+      </div>
+
+      <div id="board" class="board" aria-label="memory game board"></div>
+      <div id="toast" class="toast" aria-live="polite"></div>
+    </div>
+
+    <script>
+      const board = document.getElementById('board');
+      const movesDisplay = document.getElementById('moves');
+      const matchesDisplay = document.getElementById('matches');
+      const toast = document.getElementById('toast');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const symbols = ['🚀', '🌙', '⭐', '🪐', '☄️', '🌌', '👽', '🛸'];
+      let cards = [];
+      let firstCard = null;
+      let secondCard = null;
+      let lockBoard = false;
+      let moves = 0;
+      let matches = 0;
+
+      function shuffle(array) {
+        const copy = [...array];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function updateStats() {
+        movesDisplay.textContent = String(moves);
+        matchesDisplay.textContent = `${matches} / ${symbols.length}`;
+      }
+
+      function setToast(message) {
+        toast.textContent = message;
+      }
+
+      function createBoard() {
+        const deck = shuffle([...symbols, ...symbols]);
+        board.innerHTML = '';
+
+        deck.forEach((symbol, index) => {
+          const card = document.createElement('button');
+          card.className = 'card';
+          card.type = 'button';
+          card.dataset.symbol = symbol;
+          card.dataset.index = String(index);
+          card.setAttribute('aria-label', 'Memory card');
+
+          const inner = document.createElement('div');
+          inner.className = 'card-inner';
+
+          const back = document.createElement('div');
+          back.className = 'card-face card-back';
+
+          const front = document.createElement('div');
+          front.className = 'card-face card-front';
+          front.textContent = symbol;
+
+          inner.appendChild(back);
+          inner.appendChild(front);
+          card.appendChild(inner);
+
+          card.addEventListener('click', () => handleCardClick(card));
+          board.appendChild(card);
+        });
+
+        cards = Array.from(board.children);
+      }
+
+      function handleCardClick(card) {
+        if (lockBoard || card === firstCard || card.classList.contains('is-flipped') || card.classList.contains('is-matched')) {
+          return;
+        }
+
+        card.classList.add('is-flipped');
+
+        if (!firstCard) {
+          firstCard = card;
+          return;
+        }
+
+        secondCard = card;
+        moves += 1;
+        updateStats();
+
+        if (firstCard.dataset.symbol === secondCard.dataset.symbol) {
+          firstCard.classList.add('is-matched');
+          secondCard.classList.add('is-matched');
+          matches += 1;
+          updateStats();
+          setToast('Nice match!');
+          firstCard = null;
+          secondCard = null;
+
+          if (matches === symbols.length) {
+            setToast(`Mission complete! You matched all ${symbols.length} pairs in ${moves} moves.`);
+          }
+          return;
+        }
+
+        lockBoard = true;
+        setToast('Not quite. Try again!');
+
+        setTimeout(() => {
+          firstCard.classList.remove('is-flipped');
+          secondCard.classList.remove('is-flipped');
+          firstCard = null;
+          secondCard = null;
+          lockBoard = false;
+        }, 800);
+      }
+
+      function restartGame() {
+        moves = 0;
+        matches = 0;
+        firstCard = null;
+        secondCard = null;
+        lockBoard = false;
+        setToast('New round started!');
+        updateStats();
+        createBoard();
+      }
+
+      restartBtn.addEventListener('click', restartGame);
+
+      restartGame();
+    </script>
+  </body>
+</html>
