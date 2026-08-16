@@ -1,2 +1,2 @@
 # my-memory-game-neha-mini-game-week2-game-project-
-my new 
+a game where you can flip over cards to try and match them
